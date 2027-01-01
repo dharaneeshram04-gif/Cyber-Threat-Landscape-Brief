@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Linux Permissions and Hardening Lab</title>
+<meta name="description" content="Project 05 - Linux users, groups, permissions, UFW firewall and SSH hardening practised inside a virtual machine.">
+<style>
+  :root {
+    --bg: #05070d;
+    --panel: #0d1324;
+    --line: rgba(0, 229, 255, 0.25);
+    --cyan: #00e5ff;
+    --orange: #ff8a3d;
+    --text: #d8e2f0;
+    --muted: #7d8aa3;
+    --green: #39ff88;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    background: radial-gradient(circle at 20% 0%, #0b1a2e 0%, var(--bg) 55%);
+    color: var(--text);
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+    line-height: 1.6;
+    overflow-x: hidden;
+  }
+  a { color: var(--cyan); }
+  code, pre { font-family: "Consolas", "Fira Code", monospace; }
+
+  /* ---------- NAV ---------- */
+  nav {
+    position: sticky; top: 0; z-index: 50;
+    display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap;
+    gap: 12px; padding: 14px 6vw;
+    background: rgba(5, 7, 13, 0.85); backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--line);
+  }
+  nav .brand { color: var(--cyan); font-weight: 700; letter-spacing: 1px; }
+  nav ul { list-style: none; display: flex; gap: 18px; flex-wrap: wrap; }
+  nav a { color: var(--text); text-decoration: none; font-size: 0.92rem; }
+  nav a:hover { color: var(--cyan); }
+
+  /* ---------- HERO with 3D scene ---------- */
+  header.hero {
+    min-height: 92vh;
+    display: grid; grid-template-columns: 1.1fr 0.9fr; align-items: center; gap: 40px;
+    padding: 60px 6vw;
+  }
+  .tag {
+    display: inline-block; padding: 4px 12px; border: 1px solid var(--orange);
+    color: var(--orange); border-radius: 999px; font-size: 0.8rem; letter-spacing: 1px;
+  }
+  h1 {
+    font-size: clamp(2.2rem, 5vw, 3.8rem); line-height: 1.1; margin: 18px 0;
+    background: linear-gradient(90deg, #fff, var(--cyan));
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .lead { color: var(--muted); font-size: 1.1rem; max-width: 560px; }
+  .meta { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 22px; }
+  .meta span {
+    padding: 6px 12px; border-radius: 8px; background: var(--panel); border: 1px solid var(--line);
+    font-size: 0.88rem;
+  }
+  .btn {
+    display: inline-block; margin-top: 26px; padding: 12px 22px; border-radius: 10px;
+    background: var(--cyan); color: #001018; font-weight: 700; text-decoration: none;
+    box-shadow: 0 0 24px rgba(0, 229, 255, 0.35);
+  }
+  .btn:hover { filter: brightness(1.1); }
+
+  .scene {
+    height: 420px; perspective: 1000px; display: flex; align-items: center; justify-content: center;
+  }
+  .cube {
+    width: 200px; height: 200px; position: relative;
+    transform-style: preserve-3d;
+    animation: spin 18s linear infinite;
+  }
+  .cube:hover { animation-play-state: paused; }
+  .face {
+    position: absolute; inset: 0; border: 2px solid var(--cyan);
+    background: rgba(0, 229, 255, 0.06);
+    display: flex; align-items: center; justify-content: center;
+    font-family: Consolas, monospace; font-size: 0.95rem; color: var(--cyan);
+    text-align: center; padding: 10px; backdrop-filter: blur(2px);
+  }
+  .face.orange { border-color: var(--orange); color: var(--orange); background: rgba(255, 138, 61, 0.07); }
+  .face.green { border-color: var(--green); color: var(--green); background: rgba(57, 255, 136, 0.06); }
+  .f-front  { transform: translateZ(100px); }
+  .f-back   { transform: rotateY(180deg) translateZ(100px); }
+  .f-right  { transform: rotateY(90deg) translateZ(100px); }
+  .f-left   { transform: rotateY(-90deg) translateZ(100px); }
+  .f-top    { transform: rotateX(90deg) translateZ(100px); }
+  .f-bottom { transform: rotateX(-90deg) translateZ(100px); }
+  @keyframes spin {
+    from { transform: rotateX(-18deg) rotateY(0deg); }
+    to   { transform: rotateX(-18deg) rotateY(360deg); }
+  }
+
+  /* ---------- SECTIONS ---------- */
+  section { padding: 80px 6vw; border-top: 1px solid var(--line); }
+  section h2 {
+    font-size: clamp(1.6rem, 3vw, 2.3rem); margin-bottom: 10px; color: #fff;
+  }
+  section h2 span { color: var(--orange); }
+  .sub { color: var(--muted); margin-bottom: 36px; max-width: 700px; }
+
+  .grid { display: grid; gap: 20px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+  .card {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 24px;
+    transform-style: preserve-3d; transition: transform .35s ease, box-shadow .35s ease;
+  }
+  .card:hover { transform: translateY(-6px) rotateX(3deg); box-shadow: 0 16px 40px rgba(0, 229, 255, 0.18); }
+  .card .num {
+    width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center;
+    background: var(--orange); color: #1a0a00; font-weight: 700; margin-bottom: 14px;
+  }
+  .card h3 { color: #fff; margin-bottom: 6px; font-size: 1.05rem; }
+  .card p { color: var(--muted); font-size: 0.95rem; }
+
+  .req li, .learn li { margin: 8px 0 8px 22px; color: var(--text); }
+  .cols { display: grid; gap: 30px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 26px; }
+  .panel h3 { color: var(--cyan); margin-bottom: 12px; }
+
+  /* Permission table */
+  table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 0.93rem; }
+  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid rgba(255,255,255,0.07); }
+  th { color: var(--cyan); font-weight: 600; }
+  td code { color: var(--green); }
+  .perm-demo { margin-top: 24px; }
+  .perm-row {
+    display: grid; grid-template-columns: 110px 1fr; gap: 14px; align-items: center;
+    margin: 12px 0;
+  }
+  .perm-bits { display: flex; gap: 6px; }
+  .bit {
+    width: 34px; height: 34px; display: grid; place-items: center; border-radius: 6px;
+    font-family: Consolas, monospace; font-weight: 700; cursor: pointer; user-select: none;
+    background: #1a2236; color: var(--muted); border: 1px solid var(--line); transition: .2s;
+  }
+  .bit.on { background: var(--green); color: #00140a; border-color: var(--green); }
+  .bit:hover { transform: scale(1.08); }
+  .perm-out { font-family: Consolas, monospace; color: var(--cyan); }
+  .perm-note { color: var(--muted); font-size: 0.88rem; margin-top: 8px; }
+
+  /* Code */
+  .code-block {
+    position: relative; background: #070b15; border: 1px solid var(--line); border-radius: 12px;
+    padding: 18px 18px 18px; overflow-x: auto; margin-top: 12px;
+  }
+  .code-block pre { color: #b8f3ff; font-size: 0.9rem; white-space: pre; }
+  .code-block .c { color: #6b7a96; }
+  .copy {
+    position: absolute; top: 10px; right: 10px; background: var(--panel); color: var(--cyan);
+    border: 1px solid var(--line); border-radius: 6px; padding: 4px 10px; cursor: pointer; font-size: 0.8rem;
+  }
+  .copy:hover { background: var(--cyan); color: #001018; }
+
+  /* Steps timeline */
+  .steps { display: grid; gap: 16px; }
+  .step {
+    display: grid; grid-template-columns: 56px 1fr; gap: 18px; align-items: start;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px;
+  }
+  .step .n {
+    width: 46px; height: 46px; border-radius: 12px; display: grid; place-items: center;
+    background: linear-gradient(135deg, var(--cyan), #0077aa); color: #001018; font-weight: 800;
+  }
+  .step h3 { color: #fff; font-size: 1.02rem; }
+  .step p { color: var(--muted); font-size: 0.94rem; }
+
+  /* Checklist */
+  .check { list-style: none; }
+  .check li { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px dashed rgba(255,255,255,0.08); }
+  .check input { width: 20px; height: 20px; accent-color: var(--green); cursor: pointer; }
+  .check li.done span { color: var(--green); text-decoration: line-through; opacity: .8; }
+  .progress { margin-top: 18px; height: 10px; background: #111a2c; border-radius: 999px; overflow: hidden; border: 1px solid var(--line); }
+  .progress > div { height: 100%; width: 0%; background: linear-gradient(90deg, var(--cyan), var(--green)); transition: width .4s ease; }
+  .progress-label { color: var(--muted); font-size: 0.9rem; margin-top: 8px; }
+
+  /* Mistakes */
+  .warn { border-left: 4px solid var(--orange); }
+  .warn li { margin: 8px 0 8px 20px; }
+
+  /* Submit */
+  .submit-box {
+    background: linear-gradient(135deg, #0d1a30, #101030); border: 1px solid var(--cyan);
+    border-radius: 16px; padding: 30px;
+  }
+  .submit-box ol { margin-left: 22px; }
+  .submit-box li { margin: 8px 0; }
+
+  footer {
+    text-align: center; color: var(--muted); padding: 40px 6vw; font-size: 0.9rem;
+    border-top: 1px solid var(--line);
+  }
+
+  /* Responsive */
+  @media (max-width: 860px) {
+    header.hero { grid-template-columns: 1fr; min-height: auto; padding-top: 40px; }
+    .scene { height: 300px; }
+    .cube { width: 150px; height: 150px; }
+    .f-front  { transform: translateZ(75px); }
+    .f-back   { transform: rotateY(180deg) translateZ(75px); }
+    .f-right  { transform: rotateY(90deg) translateZ(75px); }
+    .f-left   { transform: rotateY(-90deg) translateZ(75px); }
+    .f-top    { transform: rotateX(90deg) translateZ(75px); }
+    .f-bottom { transform: rotateX(-90deg) translateZ(75px); }
+    nav ul { gap: 12px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .cube { animation: none; transform: rotateX(-18deg) rotateY(30deg); }
+    * { transition: none !important; }
+  }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="brand">&#9881; PROJECT 05 | LINUX HARDENING</div>
+  <ul>
+    <li><a href="#overview">Overview</a></li>
+    <li><a href="#steps">Steps</a></li>
+    <li><a href="#permissions">Permissions</a></li>
+    <li><a href="#firewall">Firewall &amp; SSH</a></li>
+    <li><a href="#checklist">Checklist</a></li>
+    <li><a href="#submit">Submit</a></li>
+  </ul>
+</nav>
+
+<header class="hero">
+  <div>
+    <span class="tag">CYBERSECURITY &middot; INTERMEDIATE &middot; ~8 HOURS</span>
+    <h1>Linux Permissions and Hardening Lab</h1>
+    <p class="lead">Practise Linux users, groups and file permissions, then harden a basic server configuration, all inside a virtual machine on your own PC.</p>
+    <div class="meta">
+      <span>VirtualBox</span>
+      <span>Ubuntu Server / Desktop</span>
+      <span>UFW</span>
+      <span>SSH</span>
+    </div>
+    <a class="btn" href="#steps">Start the lab &rarr;</a>
+  </div>
+
+  <div class="scene" aria-hidden="true">
+    <div class="cube" title="Hover to pause">
+      <div class="face f-front">sudo ufw<br>default deny</div>
+      <div class="face f-back orange">chmod 600<br>private.txt</div>
+      <div class="face f-right green">chown<br>root:lab</div>
+      <div class="face f-left">Harden<br>SSH</div>
+      <div class="face f-top orange">Snapshot<br>first!</div>
+      <div class="face f-bottom green">Report<br>everything</div>
+    </div>
+  </div>
+</header>
+
+<section id="overview">
+  <h2>What you will <span>build</span></h2>
+  <p class="sub">In a virtual machine, practise Linux users, groups and permissions, and harden a basic server configuration. Everything stays inside an isolated VM.</p>
+  <div class="cols">
+    <div class="panel">
+      <h3>Your requirements</h3>
+      <ul class="req">
+        <li>A Linux VM running on your PC</li>
+        <li>Users, groups and file permissions practised</li>
+        <li>A firewall and SSH settings reviewed</li>
+        <li>A lab report with commands and results</li>
+      </ul>
+    </div>
+    <div class="panel">
+      <h3>What you will learn</h3>
+      <ul class="learn">
+        <li>Linux users, groups and permissions</li>
+        <li>Updating and removing services</li>
+        <li>Firewall basics with UFW</li>
+        <li>Documenting commands and results</li>
+      </ul>
+    </div>
+  </div>
+
+  <h3 style="margin-top:36px;color:#fff">Materials you need</h3>
+  <div class="grid" style="margin-top:16px">
+    <div class="card"><div class="num">1</div><h3>VirtualBox (free)</h3><p>Free VM software from virtualbox.org. Runs an isolated computer on your own PC.</p></div>
+    <div class="card"><div class="num">2</div><h3>Ubuntu Server or Desktop ISO</h3><p>Free from ubuntu.com. Allow about 20 GB disk and 2 GB RAM.</p></div>
+    <div class="card"><div class="num">3</div><h3>Google Docs or any word processor</h3><p>Write your lab report, then export it as PDF.</p></div>
+    <div class="card"><div class="num">4</div><h3>Rules of engagement</h3><p>Only test your own devices, accounts or the practice labs named in the task. Never test systems you do not own or have written permission to test.</p></div>
+    <div class="card"><div class="num">5</div><h3>Linux command line basics</h3><p>Ubuntu command line tutorial or Linux Journey (linuxjourney.com), both free.</p></div>
+  </div>
+</section>
+
+<section id="steps">
+  <h2>Step-by-step <span>guide</span></h2>
+  <p class="sub">Take a VM snapshot before you start, so every mistake can be undone.</p>
+  <div class="steps">
+    <div class="step"><div class="n">1</div><div><h3>Set up the VM</h3><p>Create a VM, install Ubuntu and take a snapshot so you can undo mistakes.</p></div></div>
+    <div class="step"><div class="n">2</div><div><h3>Update the system</h3><p>Run <code>sudo apt update</code> and <code>sudo apt upgrade</code>. Record what was updated.</p></div></div>
+    <div class="step"><div class="n">3</div><div><h3>Create users and groups</h3><p>Create a user named <code>student</code> and a group called <code>lab</code>. Add the user to the group.</p></div></div>
+    <div class="step"><div class="n">4</div><div><h3>Practise permissions</h3><p>Create a file and use <code>chmod</code> and <code>chown</code> to set 600, 640 and 755. Test access as different users.</p></div></div>
+    <div class="step"><div class="n">5</div><div><h3>Review services</h3><p>List running services with <code>systemctl</code> and note which ones you do not need.</p></div></div>
+    <div class="step"><div class="n">6</div><div><h3>Configure the firewall</h3><p>Turn on UFW, allow SSH and deny everything else by default. Check the status.</p></div></div>
+    <div class="step"><div class="n">7</div><div><h3>Harden SSH</h3><p>Disable root login and password logins if you have set up keys. Keep a second terminal open when testing.</p></div></div>
+    <div class="step"><div class="n">8</div><div><h3>Write the report</h3><p>Document each command, its output and what you learned.</p></div></div>
+  </div>
+</section>
+
+<section id="permissions">
+  <h2>Permission <span>explorer</span></h2>
+  <p class="sub">Click the bits below to build a permission set and see the symbolic form Linux shows with <code>ls -l</code>. Then match it to the numeric value <code>chmod</code> uses.</p>
+
+  <div class="panel">
+    <div class="perm-row">
+      <strong>Owner</strong>
+      <div class="perm-bits" data-group="0">
+        <div class="bit" data-v="4">r</div><div class="bit" data-v="2">w</div><div class="bit" data-v="1">x</div>
+      </div>
+    </div>
+    <div class="perm-row">
+      <strong>Group</strong>
+      <div class="perm-bits" data-group="1">
+        <div class="bit" data-v="4">r</div><div class="bit" data-v="2">w</div><div class="bit" data-v="1">x</div>
+      </div>
+    </div>
+    <div class="perm-row">
+      <strong>Others</strong>
+      <div class="perm-bits" data-group="2">
+        <div class="bit" data-v="4">r</div><div class="bit" data-v="2">w</div><div class="bit" data-v="1">x</div>
+      </div>
+    </div>
+    <div class="perm-out" style="margin-top:18px">
+      ls -l &rarr; <span id="symbolic">---------</span> &nbsp;|&nbsp; chmod <span id="numeric">000</span>
+    </div>
+    <p class="perm-note">Tip: <code>600</code> = owner read/write only. <code>640</code> = owner read/write, group read. <code>755</code> = owner full, everyone else read/execute. Never use <code>777</code>, because it lets anyone change the file.</p>
+  </div>
+
+  <h3 style="margin-top:36px;color:#fff">Quick reference</h3>
+  <table>
+    <thead><tr><th>Mode</th><th>Symbolic</th><th>Meaning</th><th>Typical use</th></tr></thead>
+    <tbody>
+      <tr><td><code>600</code></td><td><code>-rw-------</code></td><td>Owner read and write only</td><td>Private notes, keys</td></tr>
+      <tr><td><code>640</code></td><td><code>-rw-r-----</code></td><td>Owner read/write, group read</td><td>Shared config for a group</td></tr>
+      <tr><td><code>755</code></td><td><code>-rwxr-xr-x</code></td><td>Owner full, others read/execute</td><td>Programs and public folders</td></tr>
+      <tr><td><code>770</code></td><td><code>drwxrwx---</code></td><td>Owner and group full, others none</td><td>Shared lab folder</td></tr>
+      <tr><td><code>777</code></td><td><code>-rwxrwxrwx</code></td><td>Everyone can do everything</td><td><strong>Avoid</strong></td></tr>
+    </tbody>
+  </table>
+
+  <h3 style="margin-top:36px;color:#fff">Commands to practise (inside your own VM only)</h3>
+  <div class="code-block">
+    <button class="copy" data-target="cmd1">Copy</button>
+    <pre id="cmd1"><span class="c"># create a user and a group</span>
+sudo adduser student
+sudo groupadd lab
+sudo usermod -aG lab student
+
+<span class="c"># create a private file and a shared folder</span>
+mkdir ~/notes &amp;&amp; cd ~/notes
+echo "secret" &gt; private.txt
+chmod 600 private.txt        <span class="c"># only owner can read and write</span>
+ls -l private.txt            <span class="c"># check: -rw-------</span>
+
+sudo mkdir /srv/labshare
+sudo chown root:lab /srv/labshare
+sudo chmod 770 /srv/labshare <span class="c"># owner and group full access, others none</span></pre>
+  </div>
+</section>
+
+<section id="firewall">
+  <h2>Firewall <span>&amp;</span> SSH</h2>
+  <p class="sub">Deny everything by default, allow only what you need, and review SSH. Always keep a second terminal open and a snapshot ready before changing SSH.</p>
+  <div class="cols">
+    <div class="panel">
+      <h3>UFW: deny by default, allow SSH</h3>
+      <div class="code-block">
+        <button class="copy" data-target="cmd2">Copy</button>
+        <pre id="cmd2"><span class="c"># firewall: deny by default, allow SSH</span>
+sudo ufw default deny incoming
+sudo ufw default allow outgoing
+sudo ufw allow OpenSSH
+sudo ufw enable
+sudo ufw status verbose</pre>
+      </div>
+    </div>
+    <div class="panel">
+      <h3>Review services</h3>
+      <div class="code-block">
+        <button class="copy" data-target="cmd3">Copy</button>
+        <pre id="cmd3">systemctl list-units --type=service --state=running
+sudo systemctl disable --now &lt;service-you-do-not-need&gt;</pre>
+      </div>
+      <p class="perm-note">Only disable a service after you have confirmed you do not need it. Record its name in your report.</p>
+    </div>
+    <div class="panel">
+      <h3>Harden SSH (in the VM)</h3>
+      <div class="code-block">
+        <button class="copy" data-target="cmd4">Copy</button>
+        <pre id="cmd4"><span class="c"># edit the SSH server settings</span>
+sudo nano /etc/ssh/sshd_config
+
+<span class="c"># set these (only if you have working SSH keys):</span>
+PermitRootLogin no
+PasswordAuthentication no
+
+<span class="c"># test the config, then restart</span>
+sudo sshd -t &amp;&amp; sudo systemctl restart ssh</pre>
+      </div>
+      <p class="perm-note">Leave your current session open while you test a new login, so you cannot lock yourself out.</p>
+    </div>
+  </div>
+</section>
+
+<section id="checklist">
+  <h2>Check your work <span>before you submit</span></h2>
+  <p class="sub">Tick each item as you go. Your progress is saved in this browser.</p>
+  <div class="panel">
+    <ul class="check" id="checklistItems">
+      <li><input type="checkbox" id="c1"><label for="c1"><span>Work was done only inside your own VM</span></label></li>
+      <li><input type="checkbox" id="c2"><label for="c2"><span>Permissions behave as predicted</span></label></li>
+      <li><input type="checkbox" id="c3"><label for="c3"><span>The firewall denies unused ports</span></label></li>
+      <li><input type="checkbox" id="c4"><label for="c4"><span>SSH settings are explained and tested safely</span></label></li>
+      <li><input type="checkbox" id="c5"><label for="c5"><span>Commands and results are documented</span></label></li>
+      <li><input type="checkbox" id="c6"><label for="c6"><span>A snapshot was taken before risky changes</span></label></li>
+    </ul>
+    <div class="progress"><div id="bar"></div></div>
+    <div class="progress-label" id="barLabel">0 of 6 complete</div>
+  </div>
+
+  <div class="cols" style="margin-top:30px">
+    <div class="panel warn">
+      <h3 style="color:var(--orange)">Common mistakes to avoid</h3>
+      <ul class="warn">
+        <li>Take a VM snapshot before changing SSH or firewall settings.</li>
+        <li>Do not run these commands on a computer you cannot afford to break.</li>
+        <li>Never use <code>chmod 777</code>. Understand why first.</li>
+        <li>Keep notes of every command.</li>
+      </ul>
+    </div>
+    <div class="panel">
+      <h3>Lessons learned (write your own)</h3>
+      <ul class="learn">
+        <li>Which permission change surprised you, and why?</li>
+        <li>What would happen if the firewall blocked SSH by mistake?</li>
+        <li>Which service did you decide to disable, and what is its risk?</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section id="submit">
+  <h2>Submit <span>your work</span></h2>
+  <p class="sub">Your lab report, screenshots and lessons-learned list are submitted as a link.</p>
+  <div class="submit-box">
+    <ol>
+      <li>Write your lab report (PDF or document) covering each command, its output and what you learned.</li>
+      <li>Take screenshots of <code>ls -l</code> output and <code>sudo ufw status verbose</code>.</li>
+      <li>Put the files in Google Drive, GitHub, Figma or YouTube. Set sharing to &ldquo;anyone with the link can view&rdquo;.</li>
+      <li>Paste the link into the submission form on your InternCircle dashboard under <strong>My Tasks</strong>.</li>
+    </ol>
+    <p class="perm-note" style="margin-top:14px">A mentor reviews your work and sends feedback. If changes are requested, update and resubmit. Write your own solution. The steps above show the standard to aim for, not something to copy.</p>
+  </div>
+</section>
+
+<footer>
+  <p>InternCircle Task Guide &middot; Cybersecurity &middot; Project 5</p>
+  <p>Practise only inside your own virtual machine. Never test systems you do not own or have written permission to test.</p>
+</footer>
+
+<script>
+  // Permission explorer
+  (function () {
+    const groups = document.querySelectorAll('.perm-bits');
+    const symEl = document.getElementById('symbolic');
+    const numEl = document.getElementById('numeric');
+
+    function update() {
+      let sym = '';
+      let num = '';
+      groups.forEach(g => {
+        let total = 0;
+        const bits = g.querySelectorAll('.bit');
+        bits.forEach((b, i) => {
+          const on = b.classList.contains('on');
+          if (on) total += parseInt(b.dataset.v, 10);
+          sym += on ? 'rwx'[i] : '-';
+        });
+        num += total;
+      });
+      symEl.textContent = '-' + sym;
+      numEl.textContent = num;
+    }
+
+    document.querySelectorAll('.bit').forEach(b => {
+      b.addEventListener('click', () => { b.classList.toggle('on'); update(); });
+    });
+    update();
+  })();
+
+  // Copy buttons
+  document.querySelectorAll('.copy').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const el = document.getElementById(btn.dataset.target);
+      const text = el.innerText;
+      const done = () => { btn.textContent = 'Copied'; setTimeout(() => btn.textContent = 'Copy', 1400); };
+      if (navigator.clipboard) {
+        navigator.clipboard.writeText(text).then(done).catch(() => {});
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = text; document.body.appendChild(ta); ta.select();
+        try { document.execCommand('copy'); done(); } catch (e) {}
+        document.body.removeChild(ta);
+      }
+    });
+  });
+
+  // Checklist with saved progress
+  (function () {
+    const boxes = document.querySelectorAll('#checklistItems input');
+    const bar = document.getElementById('bar');
+    const label = document.getElementById('barLabel');
+    const KEY = 'p5-checklist';
+    let saved = {};
+    try { saved = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) {}
+
+    function render() {
+      let n = 0;
+      boxes.forEach(b => {
+        b.parentElement.classList.toggle('done', b.checked);
+        if (b.checked) n++;
+        saved[b.id] = b.checked;
+      });
+      bar.style.width = (n / boxes.length * 100) + '%';
+      label.textContent = n + ' of ' + boxes.length + ' complete';
+      try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch (e) {}
+    }
+
+    boxes.forEach(b => {
+      b.checked = !!saved[b.id];
+      b.addEventListener('change', render);
+    });
+    render();
+  })();
+</script>
+</body>
+</html>
